@@ -111,6 +111,19 @@ describe('standalone durable relay', () => {
         expect(await response.json()).toEqual({service: 'pairlobby-relay', ready: true});
     });
 
+    test('test_ready_answers_and_every_response_carries_a_request_id', async () => {
+        const ready = await fetch(new URL('/ready', base));
+        expect(ready.status).toBe(200);
+        expect(await ready.json()).toEqual({service: 'pairlobby-relay', ready: true});
+        const fresh = await fetch(new URL('/v1/server', base));
+        expect(fresh.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+        expect((await fetch(new URL('/v1/server', base), {headers: {'x-request-id': 'trace-42'}})).headers.get('x-request-id')).toBe('trace-42');
+        expect((await fetch(new URL('/v1/server', base), {headers: {'x-request-id': 'bad id with spaces'}})).headers.get('x-request-id')).not.toBe('bad id with spaces');
+        const unknown = await fetch(new URL('/v1/rooms/not-a-room/events', base));
+        expect(unknown.status).toBe(404);
+        expect(unknown.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
     test('test_the_relay_describes_hibernating_sockets_and_its_shared_kernel_features', async () => {
         const response = await fetch(new URL('/v1/server', base));
         expect(response.status).toBe(200);

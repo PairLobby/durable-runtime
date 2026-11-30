@@ -97,18 +97,40 @@ function forward(request: Request, env: RelayEnv, roomId: string): Promise<Respo
     return env.ROOMS.getByName(roomId).fetch(new Request(request.url, {method: request.method, headers, ...(request.body ? {body: request.body} : {})}));
 }
 
+export const REQUEST_ID_HEADER = 'x-request-id';
+
+/** The caller's request id when it is a short plain token, else a new one, as on the Node relay. */
+export function requestIdFor(offered: string | null): string {
+    return offered && /^[A-Za-z0-9._-]{1,64}$/.test(offered) ? offered : crypto.randomUUID();
+}
+
+/** The same response with the request id added; a WebSocket upgrade passes through untouched. */
+function withRequestId(response: Response, requestId: string): Response {
+    if (response.status === 101) {
+        return response;
+    }
+    const tagged = new Response(response.body, response);
+    tagged.headers.set(REQUEST_ID_HEADER, requestId);
+    return tagged;
+}
+
 export async function handleRelay(request: Request, env: RelayEnv): Promise<Response> {
     // Answered before anything else, as on every relay: a load balancer probes by address.
-    if (request.method === 'GET' && new URL(request.url).pathname === '/health') {
+    // Each room is its own object, so the edge has nothing to drain and is ready whenever it answers.
+    const path = new URL(request.url).pathname;
+    if (request.method === 'GET' && (path === '/health' || path === '/ready')) {
         return json({service: 'pairlobby-relay', ready: true});
     }
+    const requestId = requestIdFor(request.headers.get(REQUEST_ID_HEADER));
     const routed = await edgeRelay(env).edge(request);
     if (routed instanceof Response) {
-        return routed;
+        return withRequestId(routed, requestId);
     }
     // Each id names an object; refuse a malformed one before it creates storage.
     if (!RoomId.safeParse(routed.roomId).success) {
-        return json({error: {code: 'invalid_request', message: 'unknown path'}}, 404);
+        return withRequestId(json({error: {code: 'invalid_request', message: 'unknown path'}}, 404), requestId);
     }
-    return forward(routed.request, env, routed.roomId);
+    const headers = new Headers(routed.request.headers);
+    headers.set(REQUEST_ID_HEADER, requestId);
+    return withRequestId(await forward(new Request(routed.request, {headers}), env, routed.roomId), requestId);
 }
