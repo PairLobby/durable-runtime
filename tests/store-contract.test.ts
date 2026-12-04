@@ -11,15 +11,18 @@ import type {ErrorCode} from '@pairlobby/protocol';
 
 const harness = createTestHarness({workers: [{configPath: 'tests/wrangler.jsonc'}]});
 let namespace: DurableObjectNamespace<StoreFixture>;
+let objectNamespace: DurableObjectNamespace<StoreFixture>;
 beforeAll(async () => {
     await harness.listen();
-    namespace = (await harness.getWorker<{STORES: DurableObjectNamespace<StoreFixture>}>().getEnv()).STORES;
+    const env = await harness.getWorker<{STORES: DurableObjectNamespace<StoreFixture>; OBJECT_STORES: DurableObjectNamespace<StoreFixture>}>().getEnv();
+    namespace = env.STORES;
+    objectNamespace = env.OBJECT_STORES;
 }, 60_000);
 afterAll(async () => {
     await harness.close();
 });
-function factory(): TestableRoomStore {
-    const stub = namespace.getByName(randomUUID());
+function factory(stores = namespace): TestableRoomStore {
+    const stub = stores.getByName(randomUUID());
     let pending: Promise<unknown> = Promise.resolve();
     // The fixture contract exposes synchronous retention injection. Queue that
     // injection and await it before the next RPC so the simulation is ordered.
@@ -71,6 +74,7 @@ function factory(): TestableRoomStore {
 runRoomContract('room contract / Durable Object SQLite', factory);
 runRedemptionContract('invite recovery / Durable Object SQLite', factory);
 runFileContract('file store / Durable Object SQLite', factory);
+runFileContract('file store / Durable Object SQLite with bytes in R2', () => factory(objectNamespace));
 
 test('SQLite storage size falls after retained data is removed', async () => {
     const sizes = await namespace.getByName(randomUUID()).storageProbe();
