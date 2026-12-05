@@ -1,5 +1,6 @@
 // Test-only RPC bridge: runs the shared adapter contract against real DO SQLite.
 import {DurableObject} from 'cloudflare:workers';
+import {r2Objects} from '../src/files.js';
 import {DurableRoomStore} from '../src/store.js';
 import {ProtocolError} from '@pairlobby/protocol';
 import type {FileRetentionStore, FileStore} from '@pairlobby/server-core';
@@ -7,7 +8,7 @@ import type {FileRetentionStore, FileStore} from '@pairlobby/server-core';
 export type StoreCallResult = {ok: true; value: string} | {ok: false; error: {code: string; message: string}};
 export type FileCallResult = {ok: true; value: unknown} | {ok: false; error: {code: string; message: string}};
 export class StoreFixture extends DurableObject {
-    private readonly store = new DurableRoomStore(this.ctx.storage);
+    protected readonly store = new DurableRoomStore(this.ctx.storage);
     async storageProbe() {
         const sql = this.ctx.storage.sql;
         const before = sql.databaseSize;
@@ -49,6 +50,11 @@ export class StoreFixture extends DurableObject {
         }
     }
 }
+/** The same store with file bytes in an R2 bucket. */
+export class ObjectStoreFixture extends StoreFixture {
+    protected override readonly store = new DurableRoomStore(this.ctx.storage, undefined, undefined, undefined, r2Objects((this.env as {FILES: R2Bucket}).FILES, 'contract'));
+}
+
 export default {
     fetch() {
         return new Response('test fixture');

@@ -35,6 +35,10 @@ export type RelayEnv = {
      * join them without a code. Needs `ROOM_INDEX`.
      */
     PAIRLOBBY_PROXY_IS_ACCESS_GATE?: string;
+    /** New files' bytes go to this bucket instead of each room's SQLite storage. Files stored before stay readable. */
+    FILES?: R2Bucket;
+    /** A key prefix in `FILES`, for a bucket shared with other things. */
+    PAIRLOBBY_FILES_PREFIX?: string;
 };
 
 /** Internal claim from the relay to a room object: which room the request is for. Any caller-supplied copy is overwritten. */

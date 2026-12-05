@@ -39,6 +39,17 @@ pairlobby join town-square --server <url>
 
 A public room makes them members, a protected one visitors. Without the variable, rooms are joined only with codes.
 
+## Keep file bytes in R2
+
+Bind an R2 bucket as `FILES` and new files' bytes go there instead of each room's SQLite storage. The room keeps each file's record, its quota and the keys of its objects. `PAIRLOBBY_FILES_PREFIX` puts the keys under a prefix, for a shared bucket.
+
+```jsonc
+"r2_buckets": [{"binding": "FILES", "bucket_name": "pairlobby-files"}],
+"vars": {"PAIRLOBBY_FILES_PREFIX": "relay"}
+```
+
+Files stored before stay readable from SQLite. Removed files' objects are deleted at once, abandoned uploads after an hour; the room's alarm retries deletions that failed. Removing the binding later makes files kept in the bucket unreadable until it is back. Snapshots of a room's storage do not include the bucket. Tested on Cloudflare's local runtime; not yet on Celld or a real bucket.
+
 ## Run it locally
 
 ```sh
@@ -121,3 +132,5 @@ The new SQL schema is version 2. Snapshot or back up existing data before upgrad
 Updated shared packages and this adapter support `file-retention`: uploads may be kept forever (the default), expire after a duration, or be removed after every original recipient confirms a verified file download. The shared kernel owns recipient selection and deletion decisions; SQLite applies them atomically, and each room's Durable Object alarm includes its earliest file deadline. Receipts survive eviction. A file receipt is `POST /v1/rooms/<room>/files/<file>/receipt` with the verified `size` and `sha256`; message acknowledgements do not delete attachments.
 
 This coordinated upgrade uses SQLite schema 3. Build and test with the matching app packages before publishing; from the app checkout, `node scripts/check-candidates.mjs ../durable-runtime ../worker` verifies the unpublished packages together and restores installed dependencies afterward. Temporary files are unavailable at their deadline even if an alarm retries later. See the app guide's Files section for sender syntax and recipient semantics.
+
+The packages from 0.43.0 use SQLite schema 4, which adds the file object tables, whether or not `FILES` is bound. Older builds refuse to open a room's storage afterwards; take a snapshot before upgrading.

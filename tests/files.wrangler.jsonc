@@ -1,0 +1,17 @@
+// The standalone relay with file bytes in an R2 bucket, for tests/r2-files.test.ts.
+{
+  "name": "pairlobby-relay-files",
+  "main": "../src/standalone.ts",
+  "compatibility_date": "2026-09-14",
+  "durable_objects": {
+    "bindings": [
+      {"name": "ROOMS", "class_name": "PairLobbyRoom"},
+      {"name": "INVITES", "class_name": "PairLobbyInviteDirectory"}
+    ]
+  },
+  "migrations": [
+    {"tag": "v1", "new_sqlite_classes": ["PairLobbyRoom", "PairLobbyInviteDirectory"]}
+  ],
+  "r2_buckets": [{"binding": "FILES", "bucket_name": "pairlobby-relay-files"}],
+  "vars": {"PAIRLOBBY_DEPLOYMENT_MODE": "self-hosted", "PAIRLOBBY_FILES_PREFIX": "relay"}
+}
